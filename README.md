@@ -110,8 +110,10 @@ During development, every combination was built and reviewed before choosing how
 | `scripts/06_watch_drive.py` | Run steps 02 to 04 in a loop, pausing 60 seconds between passes |
 | `evaluation/07_judge.py` | Grade a run with an LLM judge (calls the `claude` CLI) |
 | `scripts/export_chunks.py` | Development tool: dump the chunks in the database for manual review |
-| `app.py` | Streamlit UI: Search, Dashboard, Review (admin only) |
-| `app/` | Extraction, chunking, embedding, search, answering, experience counting, Drive, DB, admin pages |
+| `src/app/ui.py` | Streamlit UI: Search, Dashboard, Review (admin only) |
+| `src/app/admin_pages.py` | The Dashboard and Review tabs of the UI |
+| `src/` | Extraction, chunking, embedding, search, answering, experience counting, Drive, DB |
+| `src/memory/`, `src/tools/` | Empty, for upcoming work |
 | `workflows/email_intake.json` | n8n: saves emailed CVs to the Drive folder, with the email subject on each file |
 | `workflows/daily_review_report.json` | n8n: morning email of CVs waiting for review |
 | `config.py` | Paths, section headings, field thresholds, ATS rules |
@@ -242,7 +244,7 @@ The watcher runs the three steps, waits 60 seconds, and repeats. It stops if a s
 Ingest at least one CV first: the Dashboard expects CVs in the database.
 
 ```bash
-streamlit run app.py
+streamlit run src/app/ui.py
 ```
 
 Choose a user in the sidebar (a demo picker; real sign-in is out of scope). Every user gets **Search** and **Dashboard**; admins also get **Review**.

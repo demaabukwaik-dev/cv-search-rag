@@ -1,18 +1,18 @@
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # project root, for app/ and config
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # project root, for src/ and config
 import re
 import pymupdf
 from psycopg.types.json import Jsonb
-from app.chunking import clean, standard
-from app.db import get_connection
-from app.drive import connect, download, list_files
-from app.extract import extract_pdf
+from src.ingestion.chunking import clean, standard
+from src.services.db import get_connection
+from src.services.drive import connect, download, list_files
+from src.ingestion.extract import extract_pdf
 from config import DRIVE_FOLDER_ID, MAX_FAR_RIGHT_SHARE, REQUIRED_SECTIONS, cv_file
 
 SAVE_DOCUMENT = """
-    INSERT INTO documents (drive_file_id, title, filename, field_id, content_hash, status, reasons, metadata)
-    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+    INSERT INTO documents (drive_file_id, title, filename, field_id, content_hash, status, reasons, metadata, received_at)
+    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
     ON CONFLICT (drive_file_id) DO UPDATE
     SET title = EXCLUDED.title,
         field_id = EXCLUDED.field_id,
@@ -21,6 +21,7 @@ SAVE_DOCUMENT = """
         status = EXCLUDED.status,
         reasons = EXCLUDED.reasons,
         metadata = EXCLUDED.metadata,
+        received_at = EXCLUDED.received_at,
         updated_at = now()
     RETURNING id
 """
@@ -150,6 +151,10 @@ with get_connection() as conn:
         drive_file_id, filename = item["id"], item["name"]
         content_hash = item.get("md5Checksum") or item["modifiedTime"]   # Drive's fingerprint of the content
 
+        # when the CV arrived on Drive: filled once for CVs saved before this column existed
+        conn.execute("UPDATE documents SET received_at = %s WHERE drive_file_id = %s AND received_at IS NULL",
+                     (item["createdTime"], drive_file_id))
+
         if unchanged(conn, drive_file_id, content_hash):
             continue                   # same file, same content
 
@@ -166,7 +171,8 @@ with get_connection() as conn:
 
         with conn.transaction():
             document_id = conn.execute(SAVE_DOCUMENT, (drive_file_id, title, filename, field_id, content_hash, status,
-                                                       reasons, Jsonb({"page_count": page_count}))).fetchone()[0]
+                                                       reasons, Jsonb({"page_count": page_count}),
+                                                       item["createdTime"])).fetchone()[0]
             conn.execute("DELETE FROM document_chunks WHERE document_id = %s", (document_id,))   # old chunks no longer match
 
         print(f"{filename} -> {title} | {status} {reasons}")

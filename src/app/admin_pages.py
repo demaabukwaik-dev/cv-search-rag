@@ -4,7 +4,7 @@ import html
 import pandas as pd
 import streamlit as st
 
-from app.db import get_connection
+from src.services.db import get_connection
 from config import cv_file
 
 
@@ -16,14 +16,15 @@ def load(sql, params=()):
 def show_dashboard(is_admin, allowed_fields):
     """Counts and the newest CVs. An admin sees every CV; a recruiter only the CVs of their fields."""
     rows = load("""
-        SELECT d.created_at, d.title, f.field_name, d.status, d.created_at > now() - interval '7 days'
+        SELECT d.received_at, d.title, f.field_name, d.status
         FROM documents d
         LEFT JOIN fields f ON f.id = d.field_id
         WHERE %s OR f.field_name = ANY(%s)
-        ORDER BY d.created_at DESC
+        ORDER BY d.received_at DESC NULLS LAST
     """, (is_admin, list(allowed_fields)))
-    cvs = pd.DataFrame(rows, columns=["Received", "Candidate", "Field", "Status", "New"])
+    cvs = pd.DataFrame(rows, columns=["Received", "Candidate", "Field", "Status"])
     cvs["Received"] = cvs["Received"].dt.strftime("%b %d, %H:%M")
+    cvs["Field"] = cvs["Field"].fillna("Unassigned")
 
     # one number per status (a recruiter only has ready CVs)
     statuses = ["ready", "needs_review", "failed", "rejected"] if is_admin else ["ready"]
@@ -33,12 +34,15 @@ def show_dashboard(is_admin, allowed_fields):
 
     left, right = st.columns([3, 2])
     with left:
-        st.subheader("New this week")
-        new = cvs[cvs["New"]].drop(columns="New")
-        st.dataframe(new, hide_index=True, use_container_width=True)
+        st.subheader("Latest received")
+        latest = cvs.head(10).copy()
+        latest["Status"] = latest["Status"].str.replace("_", " ").str.capitalize()
+        st.dataframe(latest, hide_index=True, use_container_width=True)
     with right:
-        st.subheader("Ready CVs per field")
-        st.bar_chart(cvs[cvs["Status"] == "ready"]["Field"].value_counts(), horizontal=True)
+        st.subheader("CVs per field")
+        per_field = pd.crosstab(cvs["Field"], cvs["Status"])
+        per_field.columns = [status.replace("_", " ").capitalize() for status in per_field.columns]
+        st.bar_chart(per_field, horizontal=True)
 
 
 def show_message(ok, text, seconds=3):
@@ -58,11 +62,11 @@ def show_message(ok, text, seconds=3):
 def show_review(hiring_fields):
     """CVs that need a person: approve them with a name and a field, or reject them. Failed files below."""
     rows = load("""
-        SELECT d.id, d.drive_file_id, d.title, d.filename, d.created_at, d.reasons,  f.field_name
+        SELECT d.id, d.drive_file_id, d.title, d.filename, d.received_at, d.reasons, f.field_name
         FROM documents d
         LEFT JOIN fields f ON f.id = d.field_id
         WHERE d.status = 'needs_review'
-        ORDER BY d.created_at
+        ORDER BY d.received_at
     """)
 
     # the result of the last Approve / Reject: st.rerun() clears the page, so it is kept until here
@@ -81,7 +85,7 @@ def show_review(hiring_fields):
             open_cv.download_button("Open CV", pdf.read_bytes(), file_name=filename, key=f"open-{doc_id}")
 
             for reason in reasons:
-                st.warning(reason, icon="⚠️")
+                st.warning(reason)
 
             shown, decide = st.columns([2, 1])
             shown.markdown(f"**Field**  \n{field or '—'}")
@@ -118,7 +122,7 @@ def show_review(hiring_fields):
                         st.session_state.review_msg = (False, f"Could not reject {name}: {error}")
                     st.rerun()
 
-    failed = load("SELECT filename, reasons, created_at FROM documents WHERE status = 'failed' ORDER BY created_at")
+    failed = load("SELECT filename, reasons, received_at FROM documents WHERE status = 'failed' ORDER BY received_at")
     st.subheader(f"Failed ({len(failed)})")
     st.dataframe(pd.DataFrame([(name, "; ".join(reasons), f"{received:%b %d, %H:%M}") for name, reasons, received in failed],
                               columns=["File", "Reason", "Received"]),

@@ -1,13 +1,13 @@
 """Step 3: chunk every CV that has no chunks yet, with the selected combination."""
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # project root, for app/ and config
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # project root, for src/ and config
 import os
 import yaml
 from psycopg.types.json import Jsonb
-from app.chunking import SETTINGS, chunk_pages
-from app.db import get_connection
-from app.extract import extract_pdf
+from src.ingestion.chunking import SETTINGS, chunk_pages
+from src.services.db import get_connection
+from src.ingestion.extract import extract_pdf
 from config import BASE_DIR, cv_file
 
 # The combination chosen in the 16-combination comparison: new CVs are chunked with it only

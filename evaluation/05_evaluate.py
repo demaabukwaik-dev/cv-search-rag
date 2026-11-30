@@ -5,14 +5,14 @@ Run:  python evaluation/05_evaluate.py A        (A = a name for this run)
 """
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # project root, for app/ and config
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # project root, for src/ and config
 import csv
 import json
 import time
 
-from app.answer import answer, PRIVATE
-import app.answer as rag
-from app.db import get_connection
+from src.answer import answer, PRIVATE
+import src.answer as rag
+from src.services.db import get_connection
 from config import BASE_DIR
 
 RUN = sys.argv[1]

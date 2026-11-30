@@ -25,7 +25,8 @@ CREATE TABLE IF NOT EXISTS user_fields (
 
 CREATE TABLE IF NOT EXISTS documents (
     id            BIGSERIAL PRIMARY KEY,
-    drive_file_id TEXT UNIQUE,                      
+    drive_file_id TEXT UNIQUE,           
+    received_at   TIMESTAMPTZ,                     -- when the CV arrived on Drive (its createdTime)           
     title         TEXT NOT NULL,                    
     field_id      BIGINT REFERENCES fields(id),      
     filename      TEXT NOT NULL,                     
@@ -74,3 +75,36 @@ WHERE selected = true;
 
 CREATE INDEX IF NOT EXISTS chunks_combination
 ON document_chunks (combination_id);
+
+
+-- Memory: one row per conversation, one row per question
+
+CREATE TABLE IF NOT EXISTS conversations (
+    id         BIGSERIAL PRIMARY KEY,
+    user_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title      TEXT,                                -- a name the user gave it; null: titled by its first question
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+
+CREATE TABLE IF NOT EXISTS messages (
+    id              BIGSERIAL PRIMARY KEY,
+    conversation_id BIGINT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+    question        TEXT NOT NULL,
+    kind            TEXT NOT NULL CHECK (kind IN ('first', 'follow_up', 'explain', 'new_topic', 'refine', 'add')),
+
+    search_text     TEXT,                            -- what was searched, when a search ran
+    document_ids    BIGINT[] NOT NULL,               -- the current list after this question
+    answer          JSONB NOT NULL,                  -- candidates, message, sources
+    input_tokens    INT,                             -- the answer call only; null when it did not run
+    output_tokens   INT,
+    answer_seconds  REAL,
+    rewrite_input_tokens  INT,                       -- the small call only; null when it did not run
+    rewrite_output_tokens INT,
+    rewrite_seconds       REAL,
+    seconds         REAL,                            -- the whole answer, from the question to the saved answer
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS messages_conversation
+ON messages (conversation_id, id);

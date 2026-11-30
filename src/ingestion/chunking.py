@@ -4,7 +4,7 @@ import time
 from google.genai import errors
 from google.genai.local_tokenizer import LocalTokenizer
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from app.embedding import client, MODEL_NAME
+from src.services.embedding import client, MODEL_NAME
 from config import BASE_DIR, SECTIONS
 
 SETTINGS = {
@@ -203,7 +203,7 @@ def sentence(pages, s):
 
 
 def semantic(pages, s):
-    from app.embedding import embed
+    from src.services.embedding import embed
     out = []
     for p in pages:
         sents = sentences(clean(p["text"]))

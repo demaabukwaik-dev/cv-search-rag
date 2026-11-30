@@ -1,8 +1,8 @@
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # project root, for app/ and config
-from app.db import get_connection
-from app.embedding import embed, BATCH_SIZE
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # project root, for src/ and config
+from src.services.db import get_connection
+from src.services.embedding import embed, BATCH_SIZE
 
 # The average vector of each new CV whose chunks all have a vector (selected combination)
 # Each new CV whose chunks all have a vector (selected combination)

@@ -1,8 +1,8 @@
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # project root, for app/ and config
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # project root, for src/ and config
 import shutil
-from app.db import get_connection
+from src.services.db import get_connection
 from config import BASE_DIR
 
 OUT_DIR = BASE_DIR / "data" / "chunks_review"

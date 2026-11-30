@@ -5,10 +5,10 @@ Run:  python evaluation/07_judge.py A1
 """
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # project root, for app/ and config
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # project root, for src/ and config
 import json
 import subprocess
-from app.answer import PRIVATE
+from src.answer import PRIVATE
 from config import BASE_DIR
 
 

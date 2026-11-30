@@ -1,6 +1,5 @@
 import os
 from dotenv import load_dotenv
-from google import genai
 from google.genai import types
 import time
 from google.genai import errors
@@ -9,7 +8,7 @@ MAX_RETRIES = 5
 
 load_dotenv()
 
-client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+from src.services.gemini import client
 
 MODEL_NAME = os.environ["EMBEDDING_MODEL"]
 DIMENSIONS = int(os.environ["EMBEDDING_DIMENSIONS"])
