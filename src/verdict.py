@@ -5,6 +5,7 @@ import re
 
 from src.enums import CheckStatus, Fit, Kind
 from src.experience import check
+from src.messages import say
 from src.schemas import Candidate
 
 
@@ -16,13 +17,6 @@ NO_SEARCH = (Kind.FOLLOW_UP, Kind.EXPLAIN)
 
 # a source number Gemini already wrote inside a reason, such as [2] or [2, 3]
 CITATION = re.compile(r"\[\d")
-
-
-def say(arabic, en, ar):
-    """The message in the question's language."""
-    if arabic:
-        return ar
-    return en
 
 
 def format_reason(k):
@@ -77,13 +71,6 @@ def judge(one, conditions, excerpts, ask):
                      citations=own_parts(parts, excerpts, one.name))
 
 
-def named_missing(arabic):
-    """The person the request names is not among the CVs read."""
-    return say(arabic,
-               en="The person named in the request is not among the candidates.",
-               ar="الشخص المذكور في الطلب غير موجود بين المرشحين.")
-
-
 def limits(candidates, people, kind, ask):
     """What the answer could not cover, to say instead of pretending every CV was checked."""
     fitting = [c for c in candidates if c.fit != Fit.NONE]
@@ -91,26 +78,18 @@ def limits(candidates, people, kind, ask):
     # nobody fits: say where we looked
     if not fitting:
         if kind in NO_SEARCH:
-            return say(ask.arabic,
-                       en="None of the current candidates fits.",
-                       ar="لا يوجد مرشح مناسب بين المرشحين الحاليين.")
+            return say("none_current", ask.arabic)
         if kind == Kind.ADD:
-            return say(ask.arabic,
-                       en="None of the new candidates fits.",
-                       ar="لا يوجد مرشح مناسب بين المرشحين الجدد.")
+            return say("none_new", ask.arabic)
         if ask.arabic:
             joined = "، ".join(ask.fields)
         else:
             joined = ", ".join(ask.fields)
-        return say(ask.arabic,
-                   en=f"No candidate fits within the selected fields: {joined}.",
-                   ar=f"لا يوجد مرشح مناسب ضمن المجالات المختارة: {joined}.")
+        return say("none_in_fields", ask.arabic, fields=joined)
 
     # every CV read fits after a search: more may fit beyond the closest ones
     if kind not in NO_SEARCH and len(fitting) == len(people):
-        return say(ask.arabic,
-                   en=f"Only the {len(people)} closest CVs were checked; more candidates may fit.",
-                   ar=f"فُحصت أقرب {len(people)} سير فقط، وقد يوجد مرشحون مناسبون آخرون.")
+        return say("only_closest", ask.arabic, n=len(people))
 
     return None
 
@@ -139,7 +118,7 @@ def decide(ask, kind, result, excerpts, scores, people):
     # a person named in the request: only them, or nobody if they are not among the CVs read
     if conditions.named_person:
         if conditions.named_candidate not in scores:
-            message = named_missing(ask.arabic)
+            message = say("named_missing", ask.arabic)
             return conditions.model_copy(update={"message": message}), []
         candidates = [c for c in candidates if c.name == conditions.named_candidate]
         return conditions, candidates

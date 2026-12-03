@@ -1,6 +1,7 @@
 """Years of experience: Gemini lists the jobs, this code counts them."""
 from pydantic import BaseModel
 from src.enums import Fit
+from src.messages import say
 
 
 class Job(BaseModel):
@@ -9,25 +10,6 @@ class Job(BaseModel):
     end: str | None      # empty = still working there
     internship: bool
     part: int            # the CV part it was read from
-
-
-ENGLISH = {
-    "years": "Experience: {y} years",
-    "below": "; {gap} year(s) below the minimum of {n}",
-    "above": "; {gap} year(s) above the maximum of {n}",
-    "now": "Present",
-    "intern": "internship, not counted",
-    "unreadable": "Could not read the job dates; check them by hand.",
-}
-
-ARABIC = {
-    "years": "سنوات الخبرة: {y}",
-    "below": "؛ أقل من الحد الأدنى ({n}) بفارق {gap}",
-    "above": "؛ أكثر من الحد الأعلى ({n}) بفارق {gap}",
-    "now": "حالياً",
-    "intern": "تدريب، لا يُحتسب",
-    "unreadable": "تعذّرت قراءة تواريخ الوظائف؛ يُرجى مراجعتها يدوياً.",
-}
 
 
 def month_number(date, today):
@@ -54,8 +36,6 @@ def count_years(jobs, today):
 
 def check(jobs, min_years, max_years, today, arabic):
     """Return (fit, reason)."""
-    text = ARABIC if arabic else ENGLISH
-
     # 1. every job, without internships
     counted = [job for job in jobs if not job.internship]
 
@@ -63,7 +43,7 @@ def check(jobs, min_years, max_years, today, arabic):
     try:
         years = count_years(counted, today)
     except ValueError:
-        return Fit.PARTIAL, text["unreadable"]
+        return Fit.PARTIAL, say("unreadable", arabic)
 
     # 3. compare with the limits
     gap = 0
@@ -71,11 +51,11 @@ def check(jobs, min_years, max_years, today, arabic):
 
     if min_years and years < min_years:
         gap = min_years - years
-        note = text["below"].format(n=min_years, gap=f"{gap:g}")
+        note = say("below", arabic, n=min_years, gap=f"{gap:g}")
 
     if max_years and years > max_years:
         gap = years - max_years
-        note = text["above"].format(n=max_years, gap=f"{gap:g}")
+        note = say("above", arabic, n=max_years, gap=f"{gap:g}")
 
     if gap == 0:
         fit = Fit.FULL
@@ -86,11 +66,11 @@ def check(jobs, min_years, max_years, today, arabic):
 
     # 4. write the reason: the years, then one line per job
     parts = sorted(set(job.part for job in jobs))          # the CV parts, printed like [12, 13]
-    reason = text["years"].format(y=f"{years:g}") + note + f" {parts}."
+    reason = say("years", arabic, y=f"{years:g}") + note + f" {parts}."
     for job in jobs:
-        end = job.end or text["now"]
+        end = job.end or say("now", arabic)
         reason += f"\n{job.title}: {job.start} – {end}"
         if job.internship:
-            reason += f" ({text['intern']})"
+            reason += " (" + say("intern", arabic) + ")"
 
     return fit, reason

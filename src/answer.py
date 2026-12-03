@@ -13,6 +13,7 @@ from typing import Callable
 from config import settings
 from src.cvs import number_cvs
 from src.enums import Kind
+from src.messages import say
 from src.rewrite import rewrite
 from src.memory.short_memory import save_conversation, save_message, load_messages, history_text
 from src.prompts.answer_prompt import PROMPT, CHECK_TASK, EXPLAIN_TASK
@@ -122,13 +123,8 @@ def make_scores(people, earlier):
 def list_message(arabic, full):
     """add with nobody new to read: the list is full, or the search found no more people."""
     if full:
-        if arabic:
-            return f"القائمة فيها {settings.MAX_LIST} مرشحين، وهو الحد. ابدأ محادثة جديدة للبحث عن غيرهم."
-        return f"The list already has {settings.MAX_LIST} candidates, the limit. Start a new conversation to look for others."
-
-    if arabic:
-        return "لا يوجد مرشحون آخرون لهذا الطلب."
-    return "There are no other candidates for this request."
+        return say("list_full", arabic, n=settings.MAX_LIST)
+    return say("no_more", arabic)
 
 
 def nothing_new(ask, the_list):
