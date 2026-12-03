@@ -3,6 +3,7 @@
 from psycopg.rows import dict_row
 from src.services.db import get_connection
 from src.services.embedding import embed
+from config import settings
 
 # the CVs this user may see, in the fields they chose, received since the date they chose (None: any time)
 ALLOWED = """
@@ -56,7 +57,7 @@ LOAD = f"""
 """
 
 
-def search(question, user_id, fields, limit=5, on_step=lambda text: None, exclude=(), since=None):
+def search(question, user_id, fields, limit=settings.SEARCH_LIMIT, on_step=lambda text: None, exclude=(), since=None):
     """The closest candidates to the request, without the ones in exclude"""
     on_step("Searching the CVs by meaning...")
     vector = embed([question], kind="query")[0]

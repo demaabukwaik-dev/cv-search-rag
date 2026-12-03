@@ -21,8 +21,6 @@ from src.services.gemini import generate, NOT_RUN
 from src.verdict import decide
 
 
-MAX_LIST = 10       # the most candidates a conversation keeps after adding people
-SEARCH_PAGE = 5     # the most new people one add brings, like a normal search
 
 
 @dataclass
@@ -91,11 +89,11 @@ def pick_cvs(ask, kind, search_text):
         return current, current
 
     # add, with the list full: nobody new to read
-    if len(current) >= MAX_LIST:
+    if len(current) >= settings.MAX_LIST:
         return [], current
 
     # add: search for new people only, and put them after the current ones
-    room = min(SEARCH_PAGE, MAX_LIST - len(current))
+    room = min(settings.SEARCH_LIMIT, settings.MAX_LIST - len(current))
     current_ids = [p["document_id"] for p in current]
     new = search(search_text, ask.user_id, ask.fields,
                  limit=room, on_step=ask.on_step, exclude=current_ids, since=ask.since)
@@ -124,8 +122,8 @@ def list_message(arabic, full):
     """add with nobody new to read: the list is full, or the search found no more people."""
     if full:
         if arabic:
-            return f"القائمة فيها {MAX_LIST} مرشحين، وهو الحد. ابدأ محادثة جديدة للبحث عن غيرهم."
-        return f"The list already has {MAX_LIST} candidates, the limit. Start a new conversation to look for others."
+            return f"القائمة فيها {settings.MAX_LIST} مرشحين، وهو الحد. ابدأ محادثة جديدة للبحث عن غيرهم."
+        return f"The list already has {settings.MAX_LIST} candidates, the limit. Start a new conversation to look for others."
 
     if arabic:
         return "لا يوجد مرشحون آخرون لهذا الطلب."
@@ -134,7 +132,7 @@ def list_message(arabic, full):
 
 def nothing_new(ask, the_list):
     """add with nobody new to read: no call to Gemini, only a message."""
-    full = len(the_list) >= MAX_LIST
+    full = len(the_list) >= settings.MAX_LIST
     conditions = Conditions(min_years=None, max_years=None,
                             named_person=None, named_candidate=None,
                             message=list_message(ask.arabic, full))

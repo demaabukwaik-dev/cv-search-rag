@@ -17,7 +17,9 @@ from src.answer import answer
 from src.memory.short_memory import load_messages, load_conversations, rename_conversation, delete_conversation
 from src.schemas import Candidate, Conditions
 from src.services.db import get_connection
-from config import cv_file
+from config import cv_file, settings
+
+LOCAL = ZoneInfo(settings.TIMEZONE)
 
 logging.basicConfig(format="%(asctime)s %(message)s")
 logging.getLogger("httpx").setLevel(logging.INFO)   # print every request to Gemini and its status
@@ -140,7 +142,7 @@ with st.sidebar:
         # only CVs received recently: by when they arrived on Drive
         received = st.selectbox("Received", ["Any time", "Last 7 days", "Last 30 days"], key="received")
     days = {"Any time": None, "Last 7 days": 7, "Last 30 days": 30}[received]
-    since = datetime.now(ZoneInfo("Asia/Hebron")) - timedelta(days=days) if days else None
+    since = datetime.now(LOCAL) - timedelta(days=days) if days else None
 
     st.caption(f"{len(fields)} of {len(allowed)} fields · {received} · {count_cvs(fields, since)} CVs")
 
@@ -151,13 +153,13 @@ with st.sidebar:
     # this user's earlier conversations, latest first, under Today / Yesterday / Last week / Older
     # in a box of its own that scrolls, down to the bottom of the page, so the rest of the sidebar stays in place
     with st.container(height=380, border=True):
-        today = datetime.now(ZoneInfo("Asia/Hebron")).date()
+        today = datetime.now(LOCAL).date()
         shown_group = None
         for c in load_conversations(user[0]):
             if c["last_at"] is None:
                 continue                      # a conversation with no saved question
 
-            days = (today - c["last_at"].astimezone(ZoneInfo("Asia/Hebron")).date()).days
+            days = (today - c["last_at"].astimezone(LOCAL).date()).days
             if days == 0:
                 group = "Today"
             elif days == 1:
@@ -194,8 +196,7 @@ with st.sidebar:
                     st.rerun()
 
 # ---------- the daily review notice: for the admin, once a day, at the same time as the email report ----------
-REPORT_TIME = (9, 0)          # hour, minute (local time). Set it a minute ahead to test it.
-LOCAL = ZoneInfo("Asia/Hebron")
+REPORT_TIME = (9, 0)          # hour, minute; same as the n8n report. Set it a minute ahead to test it.
 
 
 def waiting_count():

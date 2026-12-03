@@ -9,6 +9,6 @@ def get_connection():
         user=settings.DB_USER,
         password=settings.DB_PASSWORD,
         autocommit=True,   # each statement saves on its own; conn.transaction() groups several
-        options="-c timezone=Asia/Hebron",   # show times in local time, not UTC
+        options=f"-c timezone={settings.TIMEZONE}",   # show times in local time, not UTC
 
     )

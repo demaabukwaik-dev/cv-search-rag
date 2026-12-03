@@ -5,8 +5,8 @@ import re
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from src.services.db import get_connection
+from config import settings
 
-RECENT = 3   # how many earlier questions, with their answers, are sent to Gemini with each new question
 
 # source numbers like [3] or [3، 5]: they belong to an earlier answer's numbering
 OLD_NUMBERS = re.compile(r"\s*\[[\d,،\s]+\]")
@@ -44,7 +44,7 @@ def save_message(conversation_id, message):
             )""", row)
 
 
-def load_messages(conversation_id, user_id, limit=RECENT):
+def load_messages(conversation_id, user_id, limit=settings.RECENT_MESSAGES):
     """The latest messages of this user's conversation, oldest first.
     The last one's document_ids is the current list. Empty when the conversation is not this user's."""
     with get_connection() as conn:

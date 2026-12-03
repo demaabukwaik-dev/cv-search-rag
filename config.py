@@ -29,6 +29,14 @@ class Settings(BaseSettings):
     # LlamaParse: only for the extraction comparison
     LLAMA_CLOUD_API_KEY: str | None = None
 
+    # Sizes: set one in .env to change it
+    SEARCH_LIMIT: int = 5         # CVs per search
+    MAX_LIST: int = 10            # most candidates in one conversation
+    RECENT_MESSAGES: int = 3      # earlier questions the small call reads
+    MAX_PDF_MB: int = 20
+
+    TIMEZONE: str = "Asia/Hebron"
+
 
 settings = Settings()
 

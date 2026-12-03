@@ -5,7 +5,7 @@ from config import EXTRACTED_DIR, settings
 from llama_cloud import LlamaCloud  
 
 
-MAX_PDF_BYTES = 20 * 1024 * 1024  
+MAX_PDF_BYTES = settings.MAX_PDF_MB * 1024 * 1024  
 PAGE_MARK = "===== Page "
 
 
