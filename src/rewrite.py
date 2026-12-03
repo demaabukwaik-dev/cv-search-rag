@@ -1,5 +1,6 @@
 """The small call: decides what a new question needs, and writes the search text."""
 from config import settings
+from src.enums import Kind
 from src.prompts.rewrite_prompt import REWRITE_PROMPT
 from src.schemas import Rewrite
 from src.services.gemini import generate, NOT_RUN
@@ -16,26 +17,26 @@ def rewrite(question, history):
                                  Rewrite)
     except Exception as e:
         print("rewrite failed:", e)
-        return "new_topic", question, NOT_RUN    # the call failed: search the question as written
+        return Kind.NEW_TOPIC, question, NOT_RUN    # the call failed: search the question as written
 
     result = response.parsed
     if result is None:
-        return "new_topic", question, use
-    
-    if result.kind == "explain":
-        return "explain", None, use        # no search: the current list
+        return Kind.NEW_TOPIC, question, use
 
-    if result.kind == "follow_up":
+    if result.kind == Kind.EXPLAIN:
+        return Kind.EXPLAIN, None, use        # no search: the current list
+
+    if result.kind == Kind.FOLLOW_UP:
         text = (result.search_text or "").strip()
         if not text or len(text) > MAX_SEARCH_TEXT:
             text = question                # the question as written, like before
-        return "follow_up", text, use      # no search: the current list, checked on the whole request
+        return Kind.FOLLOW_UP, text, use      # no search: the current list, checked on the whole request
 
-    if result.kind == "new_topic":
-        return "new_topic", question, use        # searched as written
+    if result.kind == Kind.NEW_TOPIC:
+        return Kind.NEW_TOPIC, question, use        # searched as written
 
     # refine and add: use the written text, unless it is empty or too long
     text = (result.search_text or "").strip()
     if not text or len(text) > MAX_SEARCH_TEXT:
         text = question
-    return result.kind, text, use
+    return Kind(result.kind), text, use

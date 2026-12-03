@@ -2,6 +2,7 @@
 
 from typing import Literal
 from pydantic import BaseModel
+from src.enums import CheckStatus, Fit
 from src.experience import Job
 
 
@@ -10,7 +11,7 @@ from src.experience import Job
 class Check(BaseModel):
     """One requirement, checked on one CV."""
     reason: str
-    status: Literal["met", "partly met", "not met"]
+    status: CheckStatus
     parts: list[int]     # the CV parts it rests on; empty when the claim is that something is missing
 
 
@@ -38,7 +39,7 @@ class Result(BaseModel):
 
 
 class Rewrite(BaseModel):
-    kind: Literal["follow_up", "explain", "new_topic", "refine", "add"]
+    kind: Literal["follow_up", "explain", "new_topic", "refine", "add"]   # the Kind values without FIRST
     search_text: str | None
 
 
@@ -49,5 +50,5 @@ class Rewrite(BaseModel):
 class Candidate(BaseModel):
     name: str
     reasons: list[str]
-    fit: Literal["full", "partial", "none"]
+    fit: Fit
     citations: list[int]

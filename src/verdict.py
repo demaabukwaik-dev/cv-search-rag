@@ -3,24 +3,16 @@ and what the answer could not cover. Gemini only reads and checks."""
 
 import re
 
+from src.enums import CheckStatus, Fit, Kind
 from src.experience import check
 from src.schemas import Candidate
 
 
-# a check's status, as Gemini writes it
-NOT_MET = "not met"
-PARTLY_MET = "partly met"
-
-# a candidate's verdict
-FULL = "full"
-PARTIAL = "partial"
-NONE = "none"
-
 # the order candidates are shown in: full fits first, then partial, then none
-FIT_ORDER = {FULL: 0, PARTIAL: 1, NONE: 2}
+FIT_ORDER = {Fit.FULL: 0, Fit.PARTIAL: 1, Fit.NONE: 2}
 
 # kinds that answer about the current list, with no new search
-NO_SEARCH = ("follow_up", "explain")
+NO_SEARCH = (Kind.FOLLOW_UP, Kind.EXPLAIN)
 
 # a source number Gemini already wrote inside a reason, such as [2] or [2, 3]
 CITATION = re.compile(r"\[\d")
@@ -64,12 +56,12 @@ def judge(one, conditions, excerpts, ask):
         parts.extend(k.parts)
 
     # the verdict from the checks
-    if NOT_MET in statuses:
-        fit = NONE          # a requirement not met: not a fit
-    elif PARTLY_MET in statuses:
-        fit = PARTIAL       # a degree still in progress
+    if CheckStatus.NOT_MET in statuses:
+        fit = Fit.NONE          # a requirement not met: not a fit
+    elif CheckStatus.PARTLY_MET in statuses:
+        fit = Fit.PARTIAL       # a degree still in progress
     else:
-        fit = FULL
+        fit = Fit.FULL
 
     # the years, counted by the code; 0 is a real limit ("less than a year" is max_years = 0)
     if conditions.min_years is not None or conditions.max_years is not None:
@@ -94,7 +86,7 @@ def named_missing(arabic):
 
 def limits(candidates, people, kind, ask):
     """What the answer could not cover, to say instead of pretending every CV was checked."""
-    fitting = [c for c in candidates if c.fit != NONE]
+    fitting = [c for c in candidates if c.fit != Fit.NONE]
 
     # nobody fits: say where we looked
     if not fitting:
@@ -102,7 +94,7 @@ def limits(candidates, people, kind, ask):
             return say(ask.arabic,
                        en="None of the current candidates fits.",
                        ar="لا يوجد مرشح مناسب بين المرشحين الحاليين.")
-        if kind == "add":
+        if kind == Kind.ADD:
             return say(ask.arabic,
                        en="None of the new candidates fits.",
                        ar="لا يوجد مرشح مناسب بين المرشحين الجدد.")
@@ -129,7 +121,7 @@ def decide(ask, kind, result, excerpts, scores, people):
     conditions = result.conditions
 
     # a written answer only when the small call asked for one
-    if kind != "explain":
+    if kind != Kind.EXPLAIN:
         conditions = conditions.model_copy(update={"reply": None})
 
     # a written answer, or a message from Gemini (a refusal or a question back): nothing to rank
@@ -140,7 +132,7 @@ def decide(ask, kind, result, excerpts, scores, people):
     candidates = []
     for one in result.candidates:
         c = judge(one, conditions, excerpts, ask)
-        if c.citations or (c.fit == NONE and c.name in scores):
+        if c.citations or (c.fit == Fit.NONE and c.name in scores):
             candidates.append(c)
     candidates.sort(key=lambda c: FIT_ORDER[c.fit])
 

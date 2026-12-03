@@ -4,6 +4,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # project root,
 import re
 import pymupdf
 from psycopg.types.json import Jsonb
+from src.enums import Status
 from src.ingestion.chunking import clean, standard
 from src.services.db import get_connection
 from src.services.drive import connect, download, list_files
@@ -70,17 +71,17 @@ def has_table_or_columns(pdf_path):
         for page in pdf:
             if page.find_tables().tables:
                 return True
- 
+
             lefts = []                               # where each line starts, from the page's left edge
             for block in page.get_text("dict")["blocks"]:
                 for line in block.get("lines", []):
                     lefts.append(line["bbox"][0])
- 
+
             far_right = 0
             for left in lefts:
                 if left > page.rect.width / 3:       # starts after the first third of the page
                     far_right += 1
- 
+
             if lefts and far_right / len(lefts) > MAX_FAR_RIGHT_SHARE:
                 return True
     return False
@@ -99,10 +100,10 @@ def template_problems(pages, pdf_path):
     if has_table_or_columns(pdf_path):
         reasons.append("Table or two-column layout")
     return reasons
- 
- 
+
+
 # ---------- the steps for one Drive file ----------
-  
+
 def unchanged(conn, drive_file_id, content_hash):
     """True if this Drive file is already saved with the same content."""
     row = conn.execute("SELECT content_hash FROM documents WHERE drive_file_id = %s", (drive_file_id,)).fetchone()
@@ -126,7 +127,7 @@ def check_cv(conn, drive, item, content_hash):
     duplicate = conn.execute("SELECT filename, title FROM documents WHERE content_hash = %s AND drive_file_id <> %s",
                              (content_hash, item["id"])).fetchone()
     if duplicate:
-        return duplicate[1], "failed", [f"Duplicate of {duplicate[0]}"], 0
+        return duplicate[1], Status.FAILED, [f"Duplicate of {duplicate[0]}"], 0
 
     # 2. Download it
     file = cv_file(item["id"], item["name"])
@@ -136,11 +137,11 @@ def check_cv(conn, drive, item, content_hash):
     try:
         pages = extract_pdf(file, "pymupdf")
     except Exception as error:
-        return file.stem, "failed", [str(error)], 0
+        return file.stem, Status.FAILED, [str(error)], 0
 
     # 4. Check the ATS template -> processing, with the problems found
     title = candidate_name(pages) or file.stem
-    return title, "processing", template_problems(pages, file), len(pages)
+    return title, Status.PROCESSING, template_problems(pages, file), len(pages)
 
 
 # ---------- every file in the Drive folder ----------
@@ -165,7 +166,7 @@ with get_connection() as conn:
 
         if not subject:
             reasons.append("No email subject")
-            
+
         elif field_id is None:
             reasons.append(f"No valid field code in the email subject: {subject}")
 

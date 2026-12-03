@@ -1,6 +1,7 @@
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # project root, for src/ and config
+from src.enums import Status
 from src.services.db import get_connection
 from src.services.embedding import embed, BATCH_SIZE
 
@@ -48,10 +49,9 @@ with get_connection() as conn:
     # ---------- each new CV: ready, or needs review if it has problems ----------
 
     for document_id, title, reasons in conn.execute(NEW_CVS).fetchall():
-        status = "needs_review" if reasons else "ready"
+        status = Status.NEEDS_REVIEW if reasons else Status.READY
         conn.execute(SAVE_STATUS, (status, document_id))
         print(f"{title} -> {status} {reasons}")
 
     print("done")
 
-    

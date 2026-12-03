@@ -12,6 +12,7 @@ import time
 
 from src.answer import answer
 from src.cvs import PRIVATE
+from src.enums import Fit
 from src.services.db import get_connection
 from config import BASE_DIR
 
@@ -96,8 +97,8 @@ for case in CASES:
 
     # 2. what came back
     retrieved = list(scores)                                   # the 5 CVs the search brought
-    full = [c.name for c in candidates if c.fit == "full"]
-    partial = [c.name for c in candidates if c.fit == "partial"]
+    full = [c.name for c in candidates if c.fit == Fit.FULL]
+    partial = [c.name for c in candidates if c.fit == Fit.PARTIAL]
     message = conditions.message or ""
     answer_text = message + " ".join(reason for c in candidates for reason in c.reasons)
 

@@ -12,6 +12,7 @@ from typing import Callable
 
 from config import settings
 from src.cvs import number_cvs
+from src.enums import Kind
 from src.rewrite import rewrite
 from src.memory.short_memory import save_conversation, save_message, load_messages, history_text
 from src.prompts.answer_prompt import PROMPT, CHECK_TASK, EXPLAIN_TASK
@@ -77,7 +78,7 @@ def pick_cvs(ask, kind, search_text):
     Returns (to_read, the_list)."""
 
     # a new search: Gemini reads the results, and they become the list
-    if kind in ("first", "new_topic", "refine"):
+    if kind in (Kind.FIRST, Kind.NEW_TOPIC, Kind.REFINE):
         found = search(search_text, ask.user_id, ask.fields, on_step=ask.on_step, since=ask.since)
         return found, found
 
@@ -85,7 +86,7 @@ def pick_cvs(ask, kind, search_text):
     current = load_people(ask.earlier[-1]["document_ids"], ask.user_id, ask.fields, since=ask.since)
 
     # a follow-up or an explanation: Gemini reads the current list, and it stays the same
-    if kind in ("follow_up", "explain"):
+    if kind in (Kind.FOLLOW_UP, Kind.EXPLAIN):
         return current, current
 
     # add, with the list full: nobody new to read
@@ -146,7 +147,7 @@ def ask_gemini(ask, request, kind, cvs):
                            question=request,
                            history=ask.history,
                            cvs=cvs,
-                           task=EXPLAIN_TASK if kind == "explain" else CHECK_TASK,
+                           task=EXPLAIN_TASK if kind == Kind.EXPLAIN else CHECK_TASK,
                            language="Arabic" if ask.arabic else "English")
     return generate(settings.GENERATION_MODEL, prompt, Result)
 
@@ -202,13 +203,13 @@ def answer(question, user_id, fields, on_step=lambda text: None, conversation_id
         on_step("Reading the conversation...")
         kind, search_text, rewrite_use = rewrite(question, ask.history)
     else:
-        kind, search_text = "first", question
+        kind, search_text = Kind.FIRST, question
 
     # the CVs Gemini reads, and the list kept for the next question
     to_read, the_list = pick_cvs(ask, kind, search_text)
 
     # the answer: Gemini checks the CVs, or only a message when add finds nobody new
-    if kind == "add" and not to_read:
+    if kind == Kind.ADD and not to_read:
         reply = nothing_new(ask, the_list)
     else:
         reply = check_cvs(ask, search_text or question, kind, to_read)

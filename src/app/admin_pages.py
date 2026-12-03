@@ -4,6 +4,7 @@ import html
 import pandas as pd
 import streamlit as st
 
+from src.enums import Status
 from src.services.db import get_connection
 from config import cv_file
 
@@ -27,7 +28,7 @@ def show_dashboard(is_admin, allowed_fields):
     cvs["Field"] = cvs["Field"].fillna("Unassigned")
 
     # one number per status (a recruiter only has ready CVs)
-    statuses = ["ready", "needs_review", "failed", "rejected"] if is_admin else ["ready"]
+    statuses = [Status.READY, Status.NEEDS_REVIEW, Status.FAILED, Status.REJECTED] if is_admin else [Status.READY]
     for column, status in zip(st.columns(len(statuses)), statuses):
         with column.container(border=True):
             st.metric(status.replace("_", " ").capitalize(), int((cvs["Status"] == status).sum()))

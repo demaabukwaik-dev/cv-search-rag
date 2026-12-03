@@ -13,6 +13,7 @@ import streamlit as st
 from google.genai import errors
 
 from src.app.admin_pages import show_dashboard, show_review
+from src.enums import Fit, Kind, Role
 from src.answer import answer
 from src.memory.short_memory import load_messages, load_conversations, rename_conversation, delete_conversation
 from src.schemas import Candidate, Conditions
@@ -128,7 +129,7 @@ with st.sidebar:
     st.caption("Demo user picker. Real sign-in is out of scope.")
 
     # the fields this user may search: all for an admin, their own for a recruiter
-    is_admin = user[2] == "admin"
+    is_admin = user[2] == Role.ADMIN
     allowed = load_fields() if is_admin else (user[3] or [])
     # the filters together in one folded box. Its title stays the same: a title that changes
     # makes Streamlit draw a new box, closed, after every click inside it
@@ -241,9 +242,9 @@ def show_candidate(rank, c, m, nested=False):
         left, right = st.columns([8, 1], vertical_alignment="center")
 
         # name + fit badge
-        badge = {"full": ":green-badge[Full match]",
-                 "partial": ":orange-badge[Partial match]",
-                 "none": ":gray-badge[Not a fit]"}[c.fit]
+        badge = {Fit.FULL: ":green-badge[Full match]",
+                 Fit.PARTIAL: ":orange-badge[Partial match]",
+                 Fit.NONE: ":gray-badge[Not a fit]"}[c.fit]
         left.markdown(f"#### {rank}. {c.name} &nbsp; {badge}")
 
         # the field, in one quiet line, from the search results
@@ -290,7 +291,7 @@ def show_answer(m, latest):
     # how the question was understood, in one quiet line
     used = {k: v for k, v in filters.model_dump().items() if v and k not in ("message", "reply")}
 
-    if m["kind"] == "follow_up" and m["search_text"]:
+    if m["kind"] == Kind.FOLLOW_UP and m["search_text"]:
         searched = f"no search, checked as `{m['search_text']}`"
     elif m["search_text"]:
         searched = f"searched as `{m['search_text']}`"
@@ -326,8 +327,8 @@ def show_answer(m, latest):
         return
 
     # full and partial matches first; the rest folded away, each with its reason
-    fits = [c for c in candidates if c.fit != "none"]
-    not_fits = [c for c in candidates if c.fit == "none"]
+    fits = [c for c in candidates if c.fit != Fit.NONE]
+    not_fits = [c for c in candidates if c.fit == Fit.NONE]
 
     if not latest:
         names = ", ".join(f"{c.name} ({c.fit})" for c in fits) or "no matching candidates"

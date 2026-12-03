@@ -1,5 +1,6 @@
 """Years of experience: Gemini lists the jobs, this code counts them."""
 from pydantic import BaseModel
+from src.enums import Fit
 
 
 class Job(BaseModel):
@@ -62,7 +63,7 @@ def check(jobs, min_years, max_years, today, arabic):
     try:
         years = count_years(counted, today)
     except ValueError:
-        return "partial", text["unreadable"]
+        return Fit.PARTIAL, text["unreadable"]
 
     # 3. compare with the limits
     gap = 0
@@ -71,17 +72,17 @@ def check(jobs, min_years, max_years, today, arabic):
     if min_years and years < min_years:
         gap = min_years - years
         note = text["below"].format(n=min_years, gap=f"{gap:g}")
-        
+
     if max_years and years > max_years:
         gap = years - max_years
         note = text["above"].format(n=max_years, gap=f"{gap:g}")
 
     if gap == 0:
-        fit = "full"
+        fit = Fit.FULL
     elif gap <= 1:
-        fit = "partial"
+        fit = Fit.PARTIAL
     else:
-        fit = "none"
+        fit = Fit.NONE
 
     # 4. write the reason: the years, then one line per job
     parts = sorted(set(job.part for job in jobs))          # the CV parts, printed like [12, 13]
