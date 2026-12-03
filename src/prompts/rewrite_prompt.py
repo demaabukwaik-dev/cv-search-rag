@@ -19,7 +19,8 @@ When unsure between follow_up and new_topic, choose new_topic.
 
 search_text:
 - explain and new_topic: null.
-- follow_up: the request behind the current candidates with the new question's requirement added, written as one complete request.- refine: the earlier request with the new question's changes, written as one complete request.
+- follow_up: the request behind the current candidates with the new question's requirement added, written as one complete request.
+- refine: the earlier request with the new question's changes, written as one complete request.
 - add: the request whose candidates are being added to, written as one complete request.
 - Write search_text in the language of the new question.
 - Never add a requirement the recruiter did not state.
