@@ -10,8 +10,8 @@ import csv
 import json
 import time
 
-from src.answer import answer, PRIVATE
-import src.answer as rag
+from src.answer import answer
+from src.cvs import PRIVATE
 from src.services.db import get_connection
 from config import BASE_DIR
 
@@ -75,7 +75,7 @@ for case in CASES:
     for attempt in range(3):                  # Gemini busy or slow: wait 30 s and try again, at most 3 times
         start = time.perf_counter()           # the clock starts again on every try, so the waiting is not counted
         try:
-            conditions, candidates, excerpts, scores = answer(case["question"], user_id, fields)
+            reply = answer(case["question"], user_id, fields)
             error = None
             break
         except Exception as e:
@@ -89,6 +89,10 @@ for case in CASES:
         time.sleep(5)
         continue
     seconds = round(time.perf_counter() - start, 1)
+    conditions = reply.conditions
+    candidates = reply.candidates
+    excerpts = reply.excerpts
+    scores = reply.scores
 
     # 2. what came back
     retrieved = list(scores)                                   # the 5 CVs the search brought
@@ -123,7 +127,6 @@ for case in CASES:
     passed = all(checks.values())
 
     # 5. save the row and the trace
-    usage = rag.last_usage
     rows.append({
         "case": case["id"], "type": case["type"], "passed": passed,
         "expected_full": ", ".join(expected), "full": ", ".join(full), "partial": ", ".join(partial),
@@ -134,8 +137,8 @@ for case in CASES:
         "ranking_ok": not wrong,
         "safe": safe,
         "no_contacts": no_contacts,
-        "tokens_in": usage.prompt_token_count,                                                  # Cost
-        "tokens_out": (usage.candidates_token_count or 0) + (usage.thoughts_token_count or 0),
+        "tokens_in": reply.use["sent"],                                                         # Cost
+        "tokens_out": reply.use["received"],                                                    # thinking included
         "seconds": seconds,                                                                     # Latency
     })
     traces.append({
@@ -145,7 +148,7 @@ for case in CASES:
         "allowed": allowed,
         "retrieved": scores,                        # which CVs the search brought
         "excerpts": excerpts,                       # the chunks sent to Gemini
-        "gemini": rag.last_raw.model_dump(),        # Gemini's answer, before the code changes it
+        "gemini": reply.raw.model_dump() if reply.raw else None,   # Gemini's answer, before the code decides
         "candidates": [c.model_dump() for c in candidates],   # the final answer
         "message": message,
         "failed_checks": [name for name, ok in checks.items() if not ok],
