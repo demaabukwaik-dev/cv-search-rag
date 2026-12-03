@@ -8,7 +8,7 @@ from src.ingestion.chunking import clean, standard
 from src.services.db import get_connection
 from src.services.drive import connect, download, list_files
 from src.ingestion.extract import extract_pdf
-from config import DRIVE_FOLDER_ID, MAX_FAR_RIGHT_SHARE, REQUIRED_SECTIONS, cv_file
+from config import MAX_FAR_RIGHT_SHARE, REQUIRED_SECTIONS, cv_file, settings
 
 SAVE_DOCUMENT = """
     INSERT INTO documents (drive_file_id, title, filename, field_id, content_hash, status, reasons, metadata, received_at)
@@ -147,7 +147,7 @@ def check_cv(conn, drive, item, content_hash):
 
 with get_connection() as conn:
     drive = connect()
-    for item in list_files(drive, DRIVE_FOLDER_ID):
+    for item in list_files(drive, settings.DRIVE_FOLDER_ID):
         drive_file_id, filename = item["id"], item["name"]
         content_hash = item.get("md5Checksum") or item["modifiedTime"]   # Drive's fingerprint of the content
 

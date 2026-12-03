@@ -1,10 +1,10 @@
 """One Gemini client for the whole app, and one way to call it."""
-import os
 import time
 from google import genai
 from google.genai import errors, types
+from config import settings
 
-client = genai.Client(api_key=os.environ["GEMINI_API_KEY"],
+client = genai.Client(api_key=settings.GEMINI_API_KEY,
                       http_options=types.HttpOptions(timeout=30_000))   # give up after 30 seconds
 
 RETRIES = 3   # tries when Gemini is busy (503)

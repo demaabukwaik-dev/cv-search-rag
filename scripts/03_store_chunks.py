@@ -2,13 +2,12 @@
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # project root, for src/ and config
-import os
 import yaml
 from psycopg.types.json import Jsonb
 from src.ingestion.chunking import SETTINGS, chunk_pages
 from src.services.db import get_connection
 from src.ingestion.extract import extract_pdf
-from config import BASE_DIR, cv_file
+from config import BASE_DIR, cv_file, settings
 
 # The combination chosen in the 16-combination comparison: new CVs are chunked with it only
 review = yaml.safe_load((BASE_DIR / "data" / "manual_review.yaml").read_text(encoding="utf-8"))
@@ -20,8 +19,8 @@ for entry in review:
 def save_combination(conn, entry):
     """Save the combination and its settings. If the settings changed, delete its old chunks."""
     settings = SETTINGS[entry["strategy"]] | {
-        "embedding_model": os.environ["EMBEDDING_MODEL"],
-        "dimensions": int(os.environ["EMBEDDING_DIMENSIONS"]),
+        "embedding_model": settings.EMBEDDING_MODEL,
+        "dimensions": settings.EMBEDDING_DIMENSIONS,
     }
 
     with conn.transaction():

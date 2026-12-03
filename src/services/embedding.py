@@ -1,17 +1,14 @@
-import os
-from dotenv import load_dotenv
 from google.genai import types
 import time
 from google.genai import errors
 
 MAX_RETRIES = 5
 
-load_dotenv()
-
+from config import settings
 from src.services.gemini import client
 
-MODEL_NAME = os.environ["EMBEDDING_MODEL"]
-DIMENSIONS = int(os.environ["EMBEDDING_DIMENSIONS"])
+MODEL_NAME = settings.EMBEDDING_MODEL
+DIMENSIONS = settings.EMBEDDING_DIMENSIONS
 BATCH_SIZE = 32
 
 

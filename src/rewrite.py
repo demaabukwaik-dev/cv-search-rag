@@ -1,5 +1,5 @@
 """The small call: decides what a new question needs, and writes the search text."""
-import os
+from config import settings
 from src.prompts.rewrite_prompt import REWRITE_PROMPT
 from src.schemas import Rewrite
 from src.services.gemini import generate, NOT_RUN
@@ -11,7 +11,7 @@ def rewrite(question, history):
     """Returns (kind, search_text, use). search_text is what to search, or None for follow_up;
     use is the call's tokens and time."""
     try:
-        response, use = generate(os.environ["REWRITE_MODEL"],
+        response, use = generate(settings.REWRITE_MODEL,
                                  REWRITE_PROMPT.format(history=history, question=question),
                                  Rewrite)
     except Exception as e:

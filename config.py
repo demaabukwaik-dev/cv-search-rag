@@ -1,9 +1,36 @@
 from pathlib import Path
-from dotenv import load_dotenv
-import os
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent
-load_dotenv(BASE_DIR / ".env")
+
+
+class Settings(BaseSettings):
+    """Every value from .env, with its type. A missing or wrong one stops the code at start, with its name.
+    A value set in the shell wins over .env (for example DB_NAME=ragdb_eval for the evaluation)."""
+    model_config = SettingsConfigDict(env_file=BASE_DIR / ".env", extra="ignore")
+
+    # PostgreSQL with pgvector
+    DB_HOST: str
+    DB_PORT: int
+    DB_NAME: str
+    DB_USER: str
+    DB_PASSWORD: str
+
+    # Gemini
+    GEMINI_API_KEY: str
+    EMBEDDING_MODEL: str
+    EMBEDDING_DIMENSIONS: int
+    REWRITE_MODEL: str            # the small call that reads the conversation
+    GENERATION_MODEL: str         # the answer call
+
+    # Google Drive: the folder the CVs arrive in
+    DRIVE_FOLDER_ID: str
+
+    # LlamaParse: only for the extraction comparison
+    LLAMA_CLOUD_API_KEY: str | None = None
+
+
+settings = Settings()
 
 CVS_DIR = BASE_DIR / "data" / "cvs"
 EXTRACTED_DIR = BASE_DIR / "data" / "extracted"
@@ -31,7 +58,6 @@ SECTIONS = {
 REQUIRED_SECTIONS = ["SUMMARY", "WORK EXPERIENCE", "EDUCATION", "SKILLS"]
 
 
-DRIVE_FOLDER_ID = os.environ["DRIVE_FOLDER_ID"]   # the Drive folder the CVs arrive in
 SECRETS_DIR = BASE_DIR / "secrets"                # Google sign-in files (never committed)
 
 

@@ -4,13 +4,13 @@
 3. Gemini reads the request and checks each CV
 4. the code decides the verdicts (src/verdict.py), and the answer is saved
 """
-import os
 import re
 import time
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Callable
 
+from config import settings
 from src.cvs import number_cvs
 from src.rewrite import rewrite
 from src.memory.short_memory import save_conversation, save_message, load_messages, history_text
@@ -150,7 +150,7 @@ def ask_gemini(ask, request, kind, cvs):
                            cvs=cvs,
                            task=EXPLAIN_TASK if kind == "explain" else CHECK_TASK,
                            language="Arabic" if ask.arabic else "English")
-    return generate(os.environ["GENERATION_MODEL"], prompt, Result)
+    return generate(settings.GENERATION_MODEL, prompt, Result)
 
 
 def check_cvs(ask, request, kind, people):

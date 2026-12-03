@@ -1,11 +1,8 @@
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # project root, for src/ and config
-from dotenv import load_dotenv
 from src.ingestion.extract import extract_pdf  
 from config import CVS_DIR  
-
-load_dotenv()
 
 
 def main():

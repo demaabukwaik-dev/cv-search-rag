@@ -1,6 +1,6 @@
 pandas
 
-python-dotenv
+pydantic-settings
 pyyaml
 pydantic
 httpx

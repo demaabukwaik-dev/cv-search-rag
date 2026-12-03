@@ -1,7 +1,7 @@
 import hashlib
 from pathlib import Path
 import pymupdf
-from config import EXTRACTED_DIR
+from config import EXTRACTED_DIR, settings
 from llama_cloud import LlamaCloud  
 
 
@@ -36,7 +36,7 @@ def read_pdf_pymupdf(pdf_path: Path):
 
 def read_pdf_llamaparse(pdf_path: Path):
 
-    client = LlamaCloud()
+    client = LlamaCloud(api_key=settings.LLAMA_CLOUD_API_KEY)
     file = client.files.create(file=str(pdf_path), purpose="parse")
     result = client.parsing.parse(file_id=file.id, tier="agentic",
                                   version="latest", expand=["markdown"])
