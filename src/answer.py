@@ -52,7 +52,7 @@ class Ask:
             fields=fields,
             earlier=earlier,
             history=history_text(earlier),
-            today=date.today(),
+            today = settings.TODAY or date.today(),
             arabic=bool(re.search(r"[؀-ۿ]", question)),
             on_step=on_step,
             start=start,

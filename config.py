@@ -1,5 +1,6 @@
 from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from datetime import date
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -36,6 +37,7 @@ class Settings(BaseSettings):
     MAX_PDF_MB: int = 20
 
     TIMEZONE: str = "Asia/Hebron"
+    TODAY: date | None = None     # fixed date for evaluation, empty means the real date
 
 
 settings = Settings()
