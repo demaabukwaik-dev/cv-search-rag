@@ -29,14 +29,15 @@ ARABIC = {
 }
 
 
-def month_number(date, today, has_month):
-    """Turn a date into a number of months, so two dates can be subtracted."""
-    if not date:                          # still working there
-        year = today.year
-        month = today.month if has_month else 1
-    elif "-" in date:                     # "2023-07"
-        year, month = date.split("-")
-    else:                                 # "2023": counts from January
+def month_number(date, today):
+    """Turn a date into a number of months, so two dates can be subtracted.
+    An empty end, or a word such as "Present", is the current month."""
+    date = (date or "").strip()
+    if not date or not date[0].isdigit():     # still working there
+        return today.year * 12 + today.month
+    if "-" in date:                           # "2023-07"
+        year, month = date.split("-")[:2]
+    else:                                     # "2023": counts from January
         year, month = date, 1
     return int(year) * 12 + int(month)
 
@@ -45,12 +46,10 @@ def count_years(jobs, today):
     """Count the months worked. A month with two jobs is counted once."""
     months_worked = set()
     for job in jobs:
-        has_month = "-" in job.start
-        first = month_number(job.start, today, has_month)
-        last = month_number(job.end, today, has_month)
+        first = month_number(job.start, today)
+        last = month_number(job.end, today)
         months_worked.update(range(first, last))
     return round(len(months_worked) / 12, 1)
-
 
 def check(jobs, min_years, max_years, today, arabic):
     """Return (fit, reason)."""
