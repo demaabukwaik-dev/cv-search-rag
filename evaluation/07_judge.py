@@ -8,7 +8,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # project root, for src/ and config
 import json
 import subprocess
-from src.answer import PRIVATE
+from src.cvs import PRIVATE
 from config import BASE_DIR
 
 

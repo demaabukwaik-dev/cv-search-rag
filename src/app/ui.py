@@ -407,12 +407,12 @@ with tabs[0]:
                 try:
                     st.session_state.conversation_id = answer(
                         queue[0], user[0], tuple(sorted(fields)), on_step=on_step,
-                        conversation_id=conversation_id, since=since)[-1]
+                        conversation_id=conversation_id, since=since).conversation_id
                 except httpx.TransportError:
                     # often a connection Google already closed while the app sat idle: one more try opens a new one
                     st.session_state.conversation_id = answer(
                         queue[0], user[0], tuple(sorted(fields)), on_step=on_step,
-                        conversation_id=conversation_id, since=since)[-1]
+                        conversation_id=conversation_id, since=since).conversation_id
                 queue.pop(0)   # answered and saved: right away, before anything can restart the page
             except errors.ClientError as error:
                 if error.code != 429:

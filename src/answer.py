@@ -8,22 +8,18 @@ import os
 import re
 import time
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from typing import Callable
 
 from src.cvs import number_cvs
 from src.rewrite import rewrite
 from src.memory.short_memory import save_conversation, save_message, load_messages, history_text
-from src.prompts.answer_prompt import PROMPT
+from src.prompts.answer_prompt import PROMPT, CHECK_TASK, EXPLAIN_TASK
 from src.schemas import Conditions, Result
 from src.search import search, load_people
 from src.services.gemini import generate, NOT_RUN
 from src.verdict import decide
 
-
-# read by the evaluation; changed only in record_last_call
-last_usage = None   # tokens of the last Gemini call
-last_raw = None     # Gemini's answer before the code changes it
 
 MAX_LIST = 10       # the most candidates a conversation keeps after adding people
 SEARCH_PAGE = 5     # the most new people one add brings, like a normal search
@@ -42,7 +38,7 @@ class Ask:
     on_step: Callable             # reports progress to the UI
     start: float                  # when the question arrived, for the total time
     conversation_id: int | None   # None until the first answer of a conversation is saved
-    since: object                 # only CVs received since this time; None: any time
+    since: datetime | None        # only CVs received since this time; None: any time
 
     @classmethod
     def new(cls, question, user_id, fields, conversation_id, on_step, since):
@@ -74,6 +70,8 @@ class Reply:
     excerpts: list
     scores: dict
     use: dict                     # the answer call's tokens and time; NOT_RUN when it did not run
+    raw: Result | None = None     # Gemini's answer before the code decides; None when it did not run
+    conversation_id: int | None = None   # set once the answer is saved
 
 
 def pick_cvs(ask, kind, search_text):
@@ -143,36 +141,6 @@ def nothing_new(ask, the_list):
     return Reply(conditions, candidates=[], excerpts=[], scores={}, use=NOT_RUN)
 
 
-def check_cvs(ask, request, kind, people):
-    """Gemini reads the request and checks each CV, then the code decides."""
-    excerpts, cvs = number_cvs(people)
-    scores = make_scores(people, ask.earlier)
-
-    ask.on_step("Reading the request and checking each CV...")
-    response, use = ask_gemini(ask, request, kind, cvs)
-
-    conditions, candidates = decide(ask, kind, response.parsed, excerpts, scores, people)
-    return Reply(conditions, candidates, excerpts, scores, use)
-
-
-def record_last_call(response):
-    """Keep the last call's tokens, and Gemini's answer before the code changes it, for the evaluation."""
-    global last_usage, last_raw
-    last_usage = response.usage_metadata
-    if response.parsed:
-        last_raw = response.parsed.model_copy(deep=True)
-
-
-# what the answer call does: the small call decided it, so Gemini never chooses between the two
-
-CHECK_TASK = """Check the candidates. reply is null.
-In Arabic, use short noun phrases, with no verb or pronoun for the candidate."""
-
-EXPLAIN_TASK = ("Do not check the candidates: answer the request in reply and return no candidates. "
-                "Take the requirements an earlier verdict was based on from the earlier conversation, "
-                "and every fact from the CVs.")
-
-
 def ask_gemini(ask, request, kind, cvs):
     """One call: Gemini reads the request, then checks every CV, or writes a reply for explain.
     Returns (response, the call's tokens and time)."""
@@ -182,10 +150,19 @@ def ask_gemini(ask, request, kind, cvs):
                            cvs=cvs,
                            task=EXPLAIN_TASK if kind == "explain" else CHECK_TASK,
                            language="Arabic" if ask.arabic else "English")
+    return generate(os.environ["GENERATION_MODEL"], prompt, Result)
 
-    response, use = generate(os.environ["GENERATION_MODEL"], prompt, Result)
-    record_last_call(response)
-    return response, use
+
+def check_cvs(ask, request, kind, people):
+    """Gemini reads the request and checks each CV, then the code decides."""
+    excerpts, cvs = number_cvs(people)
+    scores = make_scores(people, ask.earlier)
+
+    ask.on_step("Reading the request and checking each CV...")
+    response, use = ask_gemini(ask, request, kind, cvs)
+
+    conditions, candidates = decide(ask, kind, response.parsed, excerpts, scores, people)
+    return Reply(conditions, candidates, excerpts, scores, use, raw=response.parsed)
 
 
 def save_answer(ask, kind, search_text, the_list, reply, rewrite_use):
@@ -217,7 +194,8 @@ def save_answer(ask, kind, search_text, the_list, reply, rewrite_use):
 
 def answer(question, user_id, fields, on_step=lambda text: None, conversation_id=None, since=None):
     """The answer to one question: memory, retrieve, augment, generate, then the code decides.
-    since: only CVs received since this time; None: any time."""
+    since: only CVs received since this time; None: any time.
+    Returns a Reply: what the UI shows, plus the tokens and Gemini's raw answer for the evaluation."""
     ask = Ask.new(question, user_id, fields, conversation_id, on_step, since)
 
     # what the question needs: the first is searched as it is, after it the small call decides
@@ -237,6 +215,6 @@ def answer(question, user_id, fields, on_step=lambda text: None, conversation_id
     else:
         reply = check_cvs(ask, search_text or question, kind, to_read)
 
-    # save, and return what the UI shows
-    conversation_id = save_answer(ask, kind, search_text, the_list, reply, rewrite_use)
-    return reply.conditions, reply.candidates, reply.excerpts, reply.scores, conversation_id
+    # save, and return the whole answer
+    reply.conversation_id = save_answer(ask, kind, search_text, the_list, reply, rewrite_use)
+    return reply

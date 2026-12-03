@@ -31,7 +31,9 @@ def generate(model, prompt, schema):
                 raise                 # still busy after the last try
             time.sleep(2)
 
-    use = {"sent": response.usage_metadata.prompt_token_count or 0,
-           "received": response.usage_metadata.candidates_token_count or 0,
+    usage = response.usage_metadata
+    use = {"sent": usage.prompt_token_count or 0,
+           "received": (usage.candidates_token_count or 0) + (usage.thoughts_token_count or 0),   # thinking included
            "seconds": round(time.perf_counter() - start, 1)}
+    
     return response, use
