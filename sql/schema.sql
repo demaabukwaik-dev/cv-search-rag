@@ -60,11 +60,14 @@ CREATE TABLE IF NOT EXISTS document_chunks (
     level          TEXT NOT NULL DEFAULT 'chunk' CHECK (level IN ('chunk', 'parent', 'child')),
     parent_id      BIGINT REFERENCES document_chunks(id) ON DELETE CASCADE,  -- hierarchical only
     content        TEXT NOT NULL,
+    content_words tsvector GENERATED ALWAYS AS (to_tsvector('english', content)) STORED,
     token_count    INT NOT NULL,
     metadata       JSONB NOT NULL DEFAULT '{}',    -- page, section
     embedding      VECTOR(768),
     UNIQUE (document_id, combination_id, chunk_index)
 );
+
+CREATE INDEX document_chunks_words_idx ON document_chunks USING GIN (content_words);
 
 
 -- Only one combination may be selected

@@ -16,6 +16,7 @@ Choose kind:
 - add: the question asks for more candidates on top of the current ones.
 A question that only states a requirement asks for a search, not for a choice among the current candidates.
 When unsure between follow_up and new_topic, choose new_topic.
+When there are no earlier questions, choose new_topic.
 
 search_text:
 - explain and new_topic: null.
@@ -24,4 +25,13 @@ search_text:
 - add: the request whose candidates are being added to, written as one complete request.
 - Write search_text in the language of the new question.
 - Never add a requirement the recruiter did not state.
+
+
+keywords:
+- The requirements of the request to search, each written in English as a CV would write it: skills, tools, certificates, degrees and job titles.
+- For a job title, write only the words that name the kind of work, without the words most job titles share.
+- The request to search is search_text when it is filled, otherwise the new question.
+- Leave out places, years, numbers, personal traits and anything the request excludes.
+- An empty list when the request names none of these.
+
 """

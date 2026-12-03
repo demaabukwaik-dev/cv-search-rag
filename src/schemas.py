@@ -41,6 +41,7 @@ class Result(BaseModel):
 class Rewrite(BaseModel):
     kind: Literal["follow_up", "explain", "new_topic", "refine", "add"]   # the Kind values without FIRST
     search_text: str | None
+    keywords: list[str]
 
 
 

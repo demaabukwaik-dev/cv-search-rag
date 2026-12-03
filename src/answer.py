@@ -74,13 +74,13 @@ class Reply:
     conversation_id: int | None = None   # set once the answer is saved
 
 
-def pick_cvs(ask, kind, search_text):
+def pick_cvs(ask, kind, search_text, keywords):
     """Which CVs Gemini reads, and which list is saved for the next question.
     Returns (to_read, the_list)."""
 
     # a new search: Gemini reads the results, and they become the list
     if kind in (Kind.FIRST, Kind.NEW_TOPIC, Kind.REFINE):
-        found = search(search_text, ask.user_id, ask.fields, on_step=ask.on_step, since=ask.since)
+        found = search(search_text, keywords, ask.user_id, ask.fields, on_step=ask.on_step, since=ask.since)
         return found, found
 
     # the current list, from the last answer
@@ -97,7 +97,7 @@ def pick_cvs(ask, kind, search_text):
     # add: search for new people only, and put them after the current ones
     room = min(settings.SEARCH_LIMIT, settings.MAX_LIST - len(current))
     current_ids = [p["document_id"] for p in current]
-    new = search(search_text, ask.user_id, ask.fields,
+    new = search(search_text, keywords, ask.user_id, ask.fields,
                  limit=room, on_step=ask.on_step, exclude=current_ids, since=ask.since)
     return new, current + new
 
@@ -193,16 +193,14 @@ def answer(question, user_id, fields, on_step=lambda text: None, conversation_id
     Returns a Reply: what the UI shows, plus the tokens and Gemini's raw answer for the evaluation."""
     ask = Ask.new(question, user_id, fields, conversation_id, on_step, since)
 
-    # what the question needs: the first is searched as it is, after it the small call decides
-    rewrite_use = NOT_RUN
-    if ask.earlier:
-        on_step("Reading the conversation...")
-        kind, search_text, rewrite_use = rewrite(question, ask.history)
-    else:
+    # the small call: what the question needs, and its keywords; a first question is searched as written
+    on_step("Reading the question...")
+    kind, search_text, keywords, rewrite_use = rewrite(question, ask.history or "(none)")
+    if not ask.earlier:
         kind, search_text = Kind.FIRST, question
 
     # the CVs Gemini reads, and the list kept for the next question
-    to_read, the_list = pick_cvs(ask, kind, search_text)
+    to_read, the_list = pick_cvs(ask, kind, search_text, keywords)
 
     # the answer: Gemini checks the CVs, or only a message when add finds nobody new
     if kind == Kind.ADD and not to_read:

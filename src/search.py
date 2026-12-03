@@ -1,9 +1,11 @@
-"""Search: the request as it is becomes a vector, and one SQL query finds the closest candidates."""
+"""Search: the request is searched by meaning and by its keywords, and one SQL query merges the two."""
 
 from psycopg.rows import dict_row
 from src.services.db import get_connection
 from src.services.embedding import embed
 from config import settings
+
+RRF_K = 60   # the usual value; it makes being found by both searches count more than the place in one of them
 
 # the CVs this user may see, in the fields they chose, received since the date they chose (None: any time)
 ALLOWED = """
@@ -19,24 +21,57 @@ ALLOWED = """
       AND (%(since)s::timestamptz IS NULL OR d.received_at >= %(since)s)
 """
 
-# each candidate scored by their closest chunk
+# each candidate is ranked twice: by meaning (closest chunk) and by words (best matching chunk);
+# the two places are merged with reciprocal rank fusion
 SEARCH = f"""
+    WITH allowed AS (
+        SELECT c.document_id, c.embedding, c.content_words
+        FROM document_chunks c
+        JOIN documents d ON d.id = c.document_id
+        JOIN fields f ON f.id = d.field_id
+        WHERE {ALLOWED}
+          AND NOT (d.id = ANY(%(exclude)s))
+    ),
+
+    by_meaning AS (
+        SELECT document_id,
+               MIN(embedding <=> %(vector)s::vector) AS distance
+        FROM allowed
+        GROUP BY document_id
+    ),
+
+    by_words AS (
+        SELECT document_id,
+               MAX(ts_rank(content_words, websearch_to_tsquery('english', %(words)s))) AS words_score
+        FROM allowed
+        WHERE content_words @@ websearch_to_tsquery('english', %(words)s)
+        GROUP BY document_id
+    ),
+
+    meaning_places AS (
+        SELECT document_id, distance, RANK() OVER (ORDER BY distance) AS place
+        FROM by_meaning
+    ),
+
+    words_places AS (
+        SELECT document_id, RANK() OVER (ORDER BY words_score DESC) AS place
+        FROM by_words
+    )
+
     SELECT d.id AS document_id,
            d.title,
            d.filename,
            d.drive_file_id,
            f.field_name AS field,
-           MIN(c.embedding <=> %(vector)s::vector) AS distance
+           m.distance
 
-    FROM document_chunks c
-    JOIN documents d ON d.id = c.document_id
+    FROM meaning_places m
+    LEFT JOIN words_places w ON w.document_id = m.document_id
+    JOIN documents d ON d.id = m.document_id
     JOIN fields f ON f.id = d.field_id
 
-    WHERE {ALLOWED}
-      AND NOT (d.id = ANY(%(exclude)s))
-
-    GROUP BY d.id, d.title, d.filename, d.drive_file_id, f.field_name
-    ORDER BY distance
+    ORDER BY 1.0 / (%(rrf_k)s + m.place) + COALESCE(1.0 / (%(rrf_k)s + w.place), 0) DESC,
+             m.distance
     LIMIT %(limit)s
 """
 
@@ -56,12 +91,17 @@ LOAD = f"""
       AND d.id = ANY(%(ids)s)
 """
 
+def words_query(keywords):
+    """The keywords as one search by words: each one as a phrase, and any of them may match."""
+    return " OR ".join(f'"{word}"' for word in keywords)
 
-def search(question, user_id, fields, limit=settings.SEARCH_LIMIT, on_step=lambda text: None, exclude=(), since=None):
-    """The closest candidates to the request, without the ones in exclude"""
-    on_step("Searching the CVs by meaning...")
+
+def search(question, keywords, user_id, fields, limit=settings.SEARCH_LIMIT, on_step=lambda text: None, exclude=(), since=None):
+    """The closest candidates to the request, by meaning and by words, without the ones in exclude"""
+    on_step("Searching the CVs by meaning and by words...")
     vector = embed([question], kind="query")[0]
-    params = {"vector": str(vector), "user_id": user_id, "fields": list(fields),
+    params = {"vector": str(vector), "words": words_query(keywords), "rrf_k": RRF_K,
+              "user_id": user_id, "fields": list(fields),
               "limit": limit, "exclude": list(exclude), "since": since}
     with get_connection() as conn:
         cursor = conn.cursor(row_factory=dict_row)
